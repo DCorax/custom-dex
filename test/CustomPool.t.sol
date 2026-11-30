@@ -216,4 +216,27 @@ contract CustomPoolTest is Test {
         (uint112 r0, uint112 r1,) = pool.getReserves();
         assertApproxEqAbs(uint256(r1), uint256(r0) * 4, 3);
     }
+
+    function test_RemoveLiquidity_ReturnsShare() public {
+        pool.initialize(tokenA, tokenB);
+        MockToken(tokenA).mint(alice, 1_000_000);
+        MockToken(tokenB).mint(alice, 4_000_000);
+
+        vm.startPrank(alice);
+        MockToken(tokenA).approve(address(pool), 1_000_000);
+        MockToken(tokenB).approve(address(pool), 4_000_000);
+        pool.addLiquidity(1_000_000, 4_000_000, alice);
+        (uint256 got0, uint256 got1) = pool.removeLiquidity(400_000, alice);
+        vm.stopPrank();
+
+        assertEq(got0, 200_000);
+        assertEq(got1, 800_000);
+        assertEq(MockToken(tokenA).balanceOf(alice), 200_000);
+        assertEq(MockToken(tokenB).balanceOf(alice), 800_000);
+        assertEq(pool.lpToken().balanceOf(alice), 1_599_000);
+
+        (uint112 r0, uint112 r1,) = pool.getReserves();
+        assertEq(r0, 800_000);
+        assertEq(r1, 3_200_000);
+    }
 }

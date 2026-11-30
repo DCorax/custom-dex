@@ -94,6 +94,23 @@ contract CustomPool is ReentrancyGuard {
         lpToken.mint(to, liquidity);
     }
 
+    function removeLiquidity(uint256 liquidity, address to)
+        external
+        nonReentrant
+        returns (uint256 amount0, uint256 amount1)
+    {
+        uint256 supply = lpToken.totalSupply();
+        uint256 balance0 = IERC20(token0).balanceOf(address(this));
+        uint256 balance1 = IERC20(token1).balanceOf(address(this));
+        amount0 = (liquidity * balance0 / supply);
+        amount1 = (liquidity * balance1 / supply);
+        if (amount0 == 0 || amount1 == 0) revert InsufficientLiquidity();
+        lpToken.burn(msg.sender, liquidity);
+        _update(balance0 - amount0, balance1 - amount1);
+        IERC20(token0).safeTransfer(to, amount0);
+        IERC20(token1).safeTransfer(to, amount1);
+    }
+
     function _update(uint256 balance0, uint256 balance1) private {
         if (balance0 > type(uint112).max || balance1 > type(uint112).max) revert Overflow();
         // casting to 'uint112' is safe because both balances are checked above
