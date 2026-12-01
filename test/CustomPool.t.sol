@@ -239,4 +239,19 @@ contract CustomPoolTest is Test {
         assertEq(r0, 800_000);
         assertEq(r1, 3_200_000);
     }
+
+    function test_RevertWhen_RemoveLiquidity_ZeroAmount() public {
+        pool.initialize(tokenA, tokenB);
+
+        MockToken(tokenA).mint(alice, 1_000_000);
+        MockToken(tokenB).mint(alice, 4_000_000);
+
+        vm.startPrank(alice);
+        MockToken(tokenA).approve(address(pool), 1_000_000);
+        MockToken(tokenB).approve(address(pool), 4_000_000);
+        pool.addLiquidity(1_000_000, 4_000_000, alice);
+        vm.expectRevert(CustomPool.InsufficientLiquidity.selector);
+        pool.removeLiquidity(1, alice);
+        vm.stopPrank();
+    }
 }
