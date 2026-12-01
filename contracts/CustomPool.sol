@@ -11,6 +11,8 @@ contract CustomPool is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 public constant MINIMUM_LIQUIDITY = 1000;
+    uint256 private constant FEE_DENOMINATOR = 10_000;
+    uint256 private constant BASE_FEE_BPS = 20;
     address private constant DEAD = address(0xdead);
 
     address public factory;
@@ -26,6 +28,8 @@ contract CustomPool is ReentrancyGuard {
     error ZeroAddress();
     error Overflow();
     error InsufficientLiquidity();
+    error InvalidToken();
+    error InsufficientInputAmount();
 
     constructor() {
         factory = msg.sender;
@@ -109,6 +113,26 @@ contract CustomPool is ReentrancyGuard {
         _update(balance0 - amount0, balance1 - amount1);
         IERC20(token0).safeTransfer(to, amount0);
         IERC20(token1).safeTransfer(to, amount1);
+    }
+
+    function getAmountOut(address tokenIn, uint256 amountIn) external view returns (uint256 amountOut) {
+        if (amountIn == 0) revert InsufficientInputAmount();
+        uint256 reserveIn;
+        uint256 reserveOut;
+        if (tokenIn == token0) {
+            reserveIn = uint256(reserve0);
+            reserveOut = uint256(reserve1);
+        } else if (tokenIn == token1) {
+            reserveIn = uint256(reserve1);
+            reserveOut = uint256(reserve0);
+        } else {
+            revert InvalidToken();
+        }
+
+        if (reserveIn == 0 || reserveOut == 0) revert InsufficientLiquidity();
+        uint256 fee = Math.ceilDiv(amountIn * BASE_FEE_BPS, FEE_DENOMINATOR);
+        uint256 amountInAfterFee = amountIn - fee;
+        amountOut = (amountInAfterFee * reserveOut) / (reserveIn + amountInAfterFee);
     }
 
     function _update(uint256 balance0, uint256 balance1) private {

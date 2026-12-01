@@ -254,4 +254,19 @@ contract CustomPoolTest is Test {
         pool.removeLiquidity(1, alice);
         vm.stopPrank();
     }
+
+    function test_GetAmountOut_BaseFee() public {
+        pool.initialize(tokenA, tokenB);
+
+        MockToken(tokenA).mint(alice, 100_000);
+        MockToken(tokenB).mint(alice, 400_000);
+
+        vm.startPrank(alice);
+        MockToken(tokenA).approve(address(pool), 100_000);
+        MockToken(tokenB).approve(address(pool), 400_000);
+        pool.addLiquidity(100_000, 400_000, alice);
+        vm.stopPrank();
+        assertEq(pool.getAmountOut(tokenA, 2_500), 9_737);
+        assertEq(pool.getAmountOut(tokenB, 10_000), 2_434);
+    }
 }
