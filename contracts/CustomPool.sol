@@ -13,6 +13,10 @@ contract CustomPool is ReentrancyGuard {
     uint256 public constant MINIMUM_LIQUIDITY = 1000;
     uint256 private constant FEE_DENOMINATOR = 10_000;
     uint256 private constant BASE_FEE_BPS = 20;
+    uint256 private constant MID_IMPACT_PCT = 5;
+    uint256 private constant HIGH_IMPACT_PCT = 10;
+    uint256 private constant MID_EXTRA_FEE_BPS = 30;
+    uint256 private constant HIGH_EXTRA_FEE_BPS = 80;
     address private constant DEAD = address(0xdead);
 
     address public factory;
@@ -130,9 +134,15 @@ contract CustomPool is ReentrancyGuard {
         }
 
         if (reserveIn == 0 || reserveOut == 0) revert InsufficientLiquidity();
-        uint256 fee = Math.ceilDiv(amountIn * BASE_FEE_BPS, FEE_DENOMINATOR);
+        uint256 fee = Math.ceilDiv(amountIn * _feeBps(amountIn, reserveIn), FEE_DENOMINATOR);
         uint256 amountInAfterFee = amountIn - fee;
         amountOut = (amountInAfterFee * reserveOut) / (reserveIn + amountInAfterFee);
+    }
+
+    function _feeBps(uint256 amountIn, uint256 reserveIn) private pure returns (uint256) {
+        if (amountIn * 100 > reserveIn * HIGH_IMPACT_PCT) return BASE_FEE_BPS + HIGH_EXTRA_FEE_BPS;
+        if (amountIn * 100 > reserveIn * MID_IMPACT_PCT) return BASE_FEE_BPS + MID_EXTRA_FEE_BPS;
+        return BASE_FEE_BPS;
     }
 
     function _update(uint256 balance0, uint256 balance1) private {

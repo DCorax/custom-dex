@@ -269,4 +269,22 @@ contract CustomPoolTest is Test {
         assertEq(pool.getAmountOut(tokenA, 2_500), 9_737);
         assertEq(pool.getAmountOut(tokenB, 10_000), 2_434);
     }
+
+    function test_GetAmountOut_DynamicFee() public {
+        pool.initialize(tokenA, tokenB);
+
+        MockToken(tokenA).mint(alice, 100_000);
+        MockToken(tokenB).mint(alice, 400_000);
+
+        vm.startPrank(alice);
+        MockToken(tokenA).approve(address(pool), 100_000);
+        MockToken(tokenB).approve(address(pool), 400_000);
+        pool.addLiquidity(100_000, 400_000, alice);
+        vm.stopPrank();
+
+        assertEq(pool.getAmountOut(tokenA, 5_000), 19_011);
+        assertEq(pool.getAmountOut(tokenA, 7_000), 26_045);
+        assertEq(pool.getAmountOut(tokenA, 10_000), 36_198);
+        assertEq(pool.getAmountOut(tokenA, 15_000), 51_719);
+    }
 }
