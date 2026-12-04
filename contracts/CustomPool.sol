@@ -34,6 +34,8 @@ contract CustomPool is ReentrancyGuard {
     error InsufficientLiquidity();
     error InvalidToken();
     error InsufficientInputAmount();
+    error InsufficientOutputAmount();
+    error InvariantViolated();
 
     constructor() {
         factory = msg.sender;
@@ -119,6 +121,28 @@ contract CustomPool is ReentrancyGuard {
         IERC20(token1).safeTransfer(to, amount1);
     }
 
+    function swap(uint256 amount0Out, uint256 amount1Out, address to) external nonReentrant {
+        if (amount0Out == 0 && amount1Out == 0) revert InsufficientOutputAmount();
+        uint112 reserve0_ = reserve0;
+        uint112 reserve1_ = reserve1;
+        if (amount0Out >= reserve0_ || amount1Out >= reserve1_) revert InsufficientLiquidity();
+        if (amount0Out > 0) IERC20(token0).safeTransfer(to, amount0Out);
+        if (amount1Out > 0) IERC20(token1).safeTransfer(to, amount1Out);
+        uint256 balance0 = IERC20(token0).balanceOf(address(this));
+        uint256 balance1 = IERC20(token1).balanceOf(address(this));
+
+        uint256 amount0In = 0;
+        uint256 amount1In = 0;
+        if (balance0 > uint256(reserve0_) - amount0Out) amount0In = balance0 - (uint256(reserve0_) - amount0Out);
+        if (balance1 > uint256(reserve1_) - amount1Out) amount1In = balance1 - (uint256(reserve1_) - amount1Out);
+        if (amount0In == 0 && amount1In == 0) revert InsufficientInputAmount();
+
+        if (!_checkInvariant(balance0, balance1, amount0In, amount1In, reserve0_, reserve1_)) {
+            revert InvariantViolated();
+        }
+        _update(balance0, balance1);
+    }
+
     function getAmountOut(address tokenIn, uint256 amountIn) external view returns (uint256 amountOut) {
         if (amountIn == 0) revert InsufficientInputAmount();
         uint256 reserveIn;
@@ -143,6 +167,21 @@ contract CustomPool is ReentrancyGuard {
         if (amountIn * 100 > reserveIn * HIGH_IMPACT_PCT) return BASE_FEE_BPS + HIGH_EXTRA_FEE_BPS;
         if (amountIn * 100 > reserveIn * MID_IMPACT_PCT) return BASE_FEE_BPS + MID_EXTRA_FEE_BPS;
         return BASE_FEE_BPS;
+    }
+
+    function _checkInvariant(
+        uint256 balance0,
+        uint256 balance1,
+        uint256 amount0In,
+        uint256 amount1In,
+        uint112 reserve0_,
+        uint112 reserve1_
+    ) internal pure returns (bool) {
+        uint256 fee0 = Math.ceilDiv(amount0In * _feeBps(amount0In, uint256(reserve0_)), FEE_DENOMINATOR);
+        uint256 fee1 = Math.ceilDiv(amount1In * _feeBps(amount1In, uint256(reserve1_)), FEE_DENOMINATOR);
+        uint256 adjusted0 = balance0 - fee0;
+        uint256 adjusted1 = balance1 - fee1;
+        return adjusted0 * adjusted1 >= uint256(reserve0_) * uint256(reserve1_);
     }
 
     function _update(uint256 balance0, uint256 balance1) private {
