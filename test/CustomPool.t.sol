@@ -333,4 +333,36 @@ contract CustomPoolTest is Test {
         pool.swap(0, 9_738, bob);
         vm.stopPrank();
     }
+
+    function test_Twap_CumulativePricesGrowWithTime() public {
+        pool.initialize(tokenA, tokenB);
+
+        MockToken(tokenA).mint(alice, 100_000);
+        MockToken(tokenB).mint(alice, 400_000);
+
+        vm.startPrank(alice);
+        MockToken(tokenA).approve(address(pool), 100_000);
+        MockToken(tokenB).approve(address(pool), 400_000);
+        pool.addLiquidity(100_000, 400_000, alice);
+        vm.stopPrank();
+
+        assertEq(pool.price0CumulativeLast(), 0);
+        assertEq(pool.price1CumulativeLast(), 0);
+
+        vm.warp(block.timestamp + 10);
+
+        MockToken(tokenA).mint(bob, 2_500);
+
+        vm.startPrank(bob);
+        MockToken(tokenA).transfer(address(pool), 2_500);
+        pool.swap(0, 9_737, bob);
+        vm.stopPrank();
+
+        assertEq(pool.price0CumulativeLast(), 40 * 1e18);
+        assertEq(pool.price1CumulativeLast(), 25 * 1e17);
+
+        (,, uint32 ts) = pool.getReserves();
+        assertEq(ts, 11);
+    }
 }
+~

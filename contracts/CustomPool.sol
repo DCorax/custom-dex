@@ -17,6 +17,7 @@ contract CustomPool is ReentrancyGuard {
     uint256 private constant HIGH_IMPACT_PCT = 10;
     uint256 private constant MID_EXTRA_FEE_BPS = 30;
     uint256 private constant HIGH_EXTRA_FEE_BPS = 80;
+    uint256 private constant PRICE_SCALE = 1e18;
     address private constant DEAD = address(0xdead);
 
     address public factory;
@@ -26,6 +27,8 @@ contract CustomPool is ReentrancyGuard {
     uint112 private reserve0;
     uint112 private reserve1;
     uint32 private blockTimestampLast;
+    uint256 public price0CumulativeLast;
+    uint256 public price1CumulativeLast;
 
     error NotFactory();
     error AlreadyInitialized();
@@ -186,13 +189,23 @@ contract CustomPool is ReentrancyGuard {
 
     function _update(uint256 balance0, uint256 balance1) private {
         if (balance0 > type(uint112).max || balance1 > type(uint112).max) revert Overflow();
+        // casting to 'uint32' is safe because wrap in year 2106 is expected , as in Uniswap v2
+        // forge-lint: disable-next-line(unsafe-typecast)
+        uint32 blockTimestamp = uint32(block.timestamp);
+        uint32 timeElapced;
+        unchecked {
+            timeElapced = blockTimestamp - blockTimestampLast;
+        }
+        if (timeElapced > 0 && reserve0 != 0 && reserve1 != 0) {
+            price0CumulativeLast += (uint256(reserve1) * PRICE_SCALE) * uint256(timeElapced) / uint256(reserve0);
+            price1CumulativeLast += (uint256(reserve0) * PRICE_SCALE) * uint256(timeElapced) / uint256(reserve1);
+        }
+
         // casting to 'uint112' is safe because both balances are checked above
         // forge-lint: disable-next-line(unsafe-typecast)
         reserve0 = uint112(balance0);
         // forge-lint: disable-next-line(unsafe-typecast)
         reserve1 = uint112(balance1);
-        // casting to 'uint32' is safe because wrap in year 2106 is expected , as in Uniswap v2
-        // forge-lint: disable-next-line(unsafe-typecast)
-        blockTimestampLast = uint32(block.timestamp);
+        blockTimestampLast = blockTimestamp;
     }
 }
