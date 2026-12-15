@@ -12,6 +12,9 @@ contract CustomFactoryTest is Test {
     address tokenB;
 
     address feeSetter = makeAddr("feeSetter");
+    address stranger = makeAddr("stranger");
+    address treasury = makeAddr("treasury");
+    address newSetter = makeAddr("newSetter");
 
     function setUp() public {
         factory = new CustomFactory(feeSetter);
@@ -48,6 +51,48 @@ contract CustomFactoryTest is Test {
         factory.createPool(tokenA, tokenB);
         vm.expectRevert(CustomFactory.PoolExists.selector);
         factory.createPool(tokenB, tokenA);
+    }
+
+    function test_CreatePool_DeterministicAddress() public {
+        (address token0, address token1) = tokenA < tokenB ? (tokenA, tokenB) : (tokenB, tokenA);
+        bytes32 salt = keccak256(abi.encodePacked(token0, token1));
+        bytes32 codeHash = keccak256(type(CustomPool).creationCode);
+        address predicted = vm.computeCreate2Address(salt, codeHash, address(factory));
+        address pool = factory.createPool(tokenA, tokenB);
+        assertEq(pool, predicted);
+    }
+
+    function test_SetFeeTo_ByFeeSetter() public {
+        vm.prank(feeSetter);
+        factory.setFeeTo(treasury);
+        assertEq(factory.feeTo(), treasury);
+    }
+
+    function test_RevertWhen_NotFeeSetter_SetFeeTo() public {
+        vm.prank(stranger);
+        vm.expectRevert(CustomFactory.NotFeeSetter.selector);
+        factory.setFeeTo(stranger);
+    }
+
+    function test_SetFeeSetter_ByFeeSetter() public {
+        vm.prank(feeSetter);
+        factory.setFeeSetter(newSetter);
+        assertEq(factory.feeSetter(), newSetter);
+        vm.prank(feeSetter);
+        vm.expectRevert(CustomFactory.NotFeeSetter.selector);
+        factory.setFeeTo(treasury);
+    }
+
+    function test_RevertWhen_NotFeeSetter_SetFeeSetter() public {
+        vm.prank(stranger);
+        vm.expectRevert(CustomFactory.NotFeeSetter.selector);
+        factory.setFeeSetter(stranger);
+    }
+
+    function test_RevertWhen_SetFeeSetter_ZeroAddress() public {
+        vm.prank(feeSetter);
+        vm.expectRevert(CustomFactory.ZeroAddress.selector);
+        factory.setFeeSetter(address(0));
     }
 }
 

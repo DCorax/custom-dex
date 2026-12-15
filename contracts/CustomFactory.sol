@@ -13,8 +13,16 @@ contract CustomFactory {
     error IdenticalAddresses();
     error ZeroAddress();
     error PoolExists();
+    error NotFeeSetter();
 
     event PoolCreated(address indexed token0, address indexed token1, address pool, uint256 poolId);
+    event FeeToUpdated(address indexed oldFeeTo, address indexed newFeeTo);
+    event FeeSetterUpdated(address indexed oldFeeSetter, address indexed newFeeSetter);
+
+    modifier onlyFeeSetter() {
+        if (msg.sender != feeSetter) revert NotFeeSetter();
+        _;
+    }
 
     constructor(address feeSetter_) {
         if (feeSetter_ == address(0)) revert ZeroAddress();
@@ -38,5 +46,15 @@ contract CustomFactory {
         allPools.push(pool);
         emit PoolCreated(token0, token1, pool, allPools.length - 1);
     }
-}
 
+    function setFeeTo(address feeTo_) external onlyFeeSetter {
+        emit FeeToUpdated(feeTo, feeTo_);
+        feeTo = feeTo_;
+    }
+
+    function setFeeSetter(address feeSetter_) external onlyFeeSetter {
+        if (feeSetter_ == address(0)) revert ZeroAddress();
+        emit FeeSetterUpdated(feeSetter, feeSetter_);
+        feeSetter = feeSetter_;
+    }
+}
