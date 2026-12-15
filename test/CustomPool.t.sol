@@ -4,6 +4,8 @@ pragma solidity ^0.8.20;
 import {Test} from "forge-std/Test.sol";
 import {CustomPool} from "../contracts/CustomPool.sol";
 import {MockToken} from "./mocks/MockToken.sol";
+import {EvilToken} from "./mocks/EvilToken.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 contract CustomPoolTest is Test {
     CustomPool pool;
@@ -332,6 +334,30 @@ contract CustomPoolTest is Test {
         vm.expectRevert(CustomPool.InvariantViolated.selector);
         pool.swap(0, 9_738, bob);
         vm.stopPrank();
+    }
+
+    function test_RevertWhen_Swap_Reentrancy() public {
+        EvilToken evil = new EvilToken();
+        pool.initialize(tokenA, address(evil));
+
+        MockToken(tokenA).mint(alice, 100_000);
+        evil.mint(alice, 400_000);
+
+        vm.startPrank(alice);
+        MockToken(tokenA).approve(address(pool), 100_000);
+        evil.approve(address(pool), 400_000);
+        pool.addLiquidity(100_000, 400_000, alice);
+        vm.stopPrank();
+
+        MockToken(tokenA).mint(bob, 2_500);
+
+        vm.prank(bob);
+        MockToken(tokenA).transfer(address(pool), 2_500);
+        evil.setPool(address(pool));
+
+        vm.prank(bob);
+        vm.expectRevert(ReentrancyGuard.ReentrancyGuardReentrantCall.selector);
+        pool.swap(0, 9_737, bob);
     }
 
     function test_Twap_CumulativePricesGrowWithTime() public {
