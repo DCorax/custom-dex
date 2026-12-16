@@ -360,6 +360,21 @@ contract CustomPoolTest is Test {
         pool.swap(0, 9_737, bob);
     }
 
+    function test_RevertWhen_Overflow() public {
+        pool.initialize(tokenA, tokenB);
+        uint256 tooBig = uint256(type(uint112).max) + 1;
+
+        MockToken(tokenA).mint(alice, tooBig);
+        MockToken(tokenB).mint(alice, 400_000);
+
+        vm.startPrank(alice);
+        MockToken(tokenA).approve(address(pool), tooBig);
+        MockToken(tokenB).approve(address(pool), 400_000);
+        vm.expectRevert(CustomPool.Overflow.selector);
+        pool.addLiquidity(tooBig, 400_000, alice);
+        vm.stopPrank();
+    }
+
     function test_Twap_CumulativePricesGrowWithTime() public {
         pool.initialize(tokenA, tokenB);
 
