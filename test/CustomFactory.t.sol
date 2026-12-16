@@ -94,5 +94,30 @@ contract CustomFactoryTest is Test {
         vm.expectRevert(CustomFactory.ZeroAddress.selector);
         factory.setFeeSetter(address(0));
     }
+
+    function test_SetFeeTo_EmitsEvent() public {
+        vm.expectEmit(address(factory));
+        emit CustomFactory.FeeToUpdated(address(0), treasury);
+        vm.prank(feeSetter);
+        factory.setFeeTo(treasury);
+    }
+
+    function test_SetFeeSetter_EmitsEvent() public {
+        vm.expectEmit(address(factory));
+        emit CustomFactory.FeeSetterUpdated(feeSetter, newSetter);
+        vm.prank(feeSetter);
+        factory.setFeeSetter(newSetter);
+    }
+
+    function test_CreatePool_EmitsEvent() public {
+        (address token0, address token1) = tokenA < tokenB ? (tokenA, tokenB) : (tokenB, tokenA);
+        bytes32 salt = keccak256(abi.encodePacked(token0, token1));
+        bytes32 codeHash = keccak256(type(CustomPool).creationCode);
+        address predicted = vm.computeCreate2Address(salt, codeHash, address(factory));
+
+        vm.expectEmit(address(factory));
+        emit CustomFactory.PoolCreated(token0, token1, predicted, 0);
+        factory.createPool(tokenA, tokenB);
+    }
 }
 
